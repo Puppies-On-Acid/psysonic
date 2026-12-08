@@ -580,7 +580,10 @@ export default function GenreDetail() {
   );
 
   return (
-    <div className={`content-body animate-fade-in mainstage-inpage-split${mainstageHeaderTight ? ' mainstage-inpage--header-tight' : ''}`} {...benchmarkDetailAttrs('genre', name, !(loading && albums.length === 0))}>
+    <div
+      className={`content-body animate-fade-in mainstage-inpage-split${mainstageHeaderTight ? ' mainstage-inpage--header-tight' : ''}`}
+      {...benchmarkDetailAttrs('genre', name, !(activeLoading && activeDisplayCount === 0))}
+    >
       <div className="mainstage-inpage-toolbar">
         <div className="page-sticky-header mainstage-inpage-toolbar-row">
           <button
