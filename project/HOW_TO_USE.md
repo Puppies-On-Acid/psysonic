@@ -24,7 +24,8 @@ What works and what does not:
 - **Upstream cannot be attached alongside the fork** (same repository name). Read upstream with `git clone`, `git fetch --depth=N` and `git ls-remote`. Upstream PR state and CI come from the owner, from issue/PR links, or from WebFetch.
 - **WebFetch on github.com can be rate-limited.** Prefer git and `gh api`.
 - **No Rust or Windows toolchain in the sandbox.** `cargo`, `npm test`, Clippy, coverage and benchmarks are run by the owner on Windows; record those results as **owner-reported** with the exact SHA.
-- Hub commits are authored by the assistant's configured identity. Commits meant for upstream need the owner's author identity; ask for it before preparing one. Commit text never mentions assistants or tools (AGENTS.md, QUALITY_GATES.md).
+- **Commit author (owner decision, 2026-12-15):** use the owner's GitHub account name, `Puppies-On-Acid`, with the GitHub noreply address the owner's merged upstream commits already use, `121469754+Puppies-On-Acid@users.noreply.github.com`, for hub and fork commits. Commit text never mentions assistants or tools (AGENTS.md, QUALITY_GATES.md).
+- **Reading upstream beyond git:** `git ls-remote https://github.com/Psysonic/psysonic.git 'refs/pull/*/head'` lists PR head SHAs, and a `refs/pull/N/merge` ref normally exists only while PR N is open, so `git ls-remote ... 'refs/pull/*/merge'` approximates the open-PR list; fetch a head with `git fetch origin refs/pull/N/head` to read it. This gives no CI results, reviews or merged/closed state. Check merged status in `git log origin/main` (PR number appears in the subject). Upstream web pages may be refused by robots rules.
 - Never open a PR, merge, delete or rewrite a branch without explicit owner approval, even though the credentials may technically allow it.
 
 ## In your local PowerShell (no branch checkout needed)
