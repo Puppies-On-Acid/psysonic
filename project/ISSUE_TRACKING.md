@@ -14,7 +14,7 @@
 | [HISTORY.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/HISTORY.md) | Durable, dated evidence and important changes, append-only. |
 | [STATUS.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/STATUS.md) | Stable redirect only. [Pre-migration snapshot](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/archive/STATUS_2026-10-24-pre-issues.md) is archival, not current. |
 
-## Initial issue registry (2026-10-24)
+## Issue registry (started 2026-10-24; #12 to #14 added 2026-12-15)
 
 | Issue | Workstream | Purpose |
 | --- | --- | --- |
@@ -29,6 +29,9 @@
 | [#9](https://github.com/Puppies-On-Acid/psysonic/issues/9) | PSY-007 | Window-kind refactor review |
 | [#10](https://github.com/Puppies-On-Acid/psysonic/issues/10) | PSY-013 | Queue independence **unconfirmed regression watch** |
 | [#11](https://github.com/Puppies-On-Acid/psysonic/issues/11) | PSY-006 | Explorer UI / Mood auto-refresh **unconfirmed watch** |
+| [#12](https://github.com/Puppies-On-Acid/psysonic/issues/12) | PSY-014 | AutoDJ crossfade playback-clock fix; upstream PR #1826 merged 2026-11-13 |
+| [#13](https://github.com/Puppies-On-Acid/psysonic/issues/13) | PSY-015 | Library Rules (began as Library Tag Audit) |
+| [#14](https://github.com/Puppies-On-Acid/psysonic/issues/14) | PSY-016 | Spectral AutoDJ (experimental) |
 
 For already **upstream-merged** PSY-001 contributions, refer directly to their upstream PRs in WORKSTREAMS; do not duplicate completed issues simply for a local count. PSY-011 weighted sorting is deferred, not authorized; no active work issue is warranted yet. These are markdown cross-references; they are **not claimed to be native GitHub parent/sub-issue relations** (the available GitHub connector cannot set native sub-issue relationships).
 

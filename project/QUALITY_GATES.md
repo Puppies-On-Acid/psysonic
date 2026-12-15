@@ -16,6 +16,18 @@
 
 **Past example to emulate:** [#1712 mood-state reconciliation](https://github.com/Psysonic/psysonic/pull/1712) combined semantic correctness (native/canonical fallback across sparse tags), regression tests, SQLite consistency, and perf-minded implementation changes. For Explorer, the analogous evidence includes AND/OR truth tables, pagination and track/album parity, playlist actions, cache invalidation, large-library SQL plans, UI scroll/session behavior, and stable runtime benchmarks.
 
+## Additional upstream rules to check on every PR candidate
+
+Verified against upstream main `4236e4e4` (2026-12-15); re-read upstream [CONTRIBUTING](https://github.com/Psysonic/psysonic/blob/main/CONTRIBUTING.md) each time.
+
+- **Commit messages:** a short, human-readable summary of what changed and why. **No references to assistants, IDEs, tools or how the message was produced**, in commit messages, PR titles or PR descriptions. Check every commit on a branch before the owner submits it; history that fails this needs the owner's decision to rewrite.
+- **License / NOTICE:** new code must stay GPLv3-compatible. Opening a PR also agrees that the contribution is covered by the additional app-distribution permission in upstream `NOTICE.md`. This is the owner's decision when the owner opens a PR; the assistant never opens one.
+- **Toolchain:** building needs Rust 1.98 or newer (`rust-version` in `src-tauri/Cargo.toml`) and Node as required by upstream `package.json`.
+- **Targets:** PRs target `main` only. `next` and `release` are maintainer-driven promotion branches.
+- **Hot-path coverage gates are required in CI.** Frontend: `npm run test:coverage` then `bash scripts/check-frontend-hot-path-coverage.sh` (files listed in `.github/frontend-hot-path-files.txt`). Rust: `cargo llvm-cov` as in `rust-tests.yml`, then `bash scripts/check-hot-path-coverage.sh` (`.github/hot-path-files.txt`). On Windows, an equivalent PowerShell check against `coverage/coverage-summary.json` is acceptable local evidence, but say that the Bash script was not run.
+- **PR description:** what changed, who will notice, how to verify manually, Tauri boundary changes (or an explicit statement that there are none), persisted-settings impact, and the single `Runtime benchmark:` line.
+- **`ci-ok`** in `ci-main.yml` is the merge gate; check the job list on the exact head.
+
 ## Applicability-driven local checks
 
 **Frontend from repository root** (after setup; consult current package.json and CONTRIBUTING):
@@ -44,6 +56,8 @@ For changes touching both layers, run both sets and update Tauri mocks/TS caller
 **Manual smoke, targeted by change:** connect to test server(s), use large and small collections, browse/search/filter/sort, navigate back/forward retaining scroll/selection, exercise keyboard/context menu, playlist updates, re-login/resync, library/server capability absence, cold/warm load and unexpected network failure. Explicitly run independent queue startup-order regression if playback synchronization is affected.
 
 ## Runtime benchmarking rule (taken from upstream guidance)
+
+**Authoritative text:** the "Runtime benchmarks" section of upstream [CONTRIBUTING](https://github.com/Psysonic/psysonic/blob/main/CONTRIBUTING.md#runtime-benchmarks). If this summary and upstream differ, upstream wins and this section should be corrected. Upstream's PR minimum is `--runs 2` (one first visit, one warm visit) with the same machine, library, scenario, profile and run count for base and head; on Linux a running `npm run tauri:dev` can be driven through the debug binary instead of the `cargo run` form below.
 
 Every intended upstream PR says exactly one of: **Runtime benchmark: required**, **Runtime benchmark: smoke**, or **Runtime benchmark: not applicable — reason**. For Explorer/query/navigation changes the correct default is **required**. Minimum upstream run count is 2 (first/warm); for Explorer experiments the owner has previously discussed 5 realistic runs and 2/5/10-tag OR/AND Albums/Tracks scenarios. Do not claim those scenarios are finished until exact outputs are captured.
 

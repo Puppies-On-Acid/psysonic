@@ -1,6 +1,6 @@
 # Reusable independent code review request — Claude Code (read only)
 
-Prepare a self-contained, **copy/paste** prompt for the owner's Claude Code PowerShell workflow only after collecting the **actual** target and baseline SHAs. Never send a literal placeholder as if it were a verified value. A ChatGPT self-check is not independent reviewer evidence.
+Prepare a self-contained, **copy/paste** prompt for the owner's Claude Code PowerShell workflow only after collecting the **actual** target and baseline SHAs. Never send a literal placeholder as if it were a verified value. An assistant self-review is not independent reviewer evidence, and neither is a Claude Code session that has this project conversation's context: the reviewer must be a fresh session started from the prompt below.
 
 ~~~text
 Review Psysonic implementation, READ ONLY. DO NOT write or format files,

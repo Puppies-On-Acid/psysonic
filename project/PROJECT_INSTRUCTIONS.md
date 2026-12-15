@@ -1,27 +1,25 @@
-# ChatGPT Project Instructions — paste into Psysonic project's settings
+# Project instructions for the Psysonic assistant project
 
-The text below is intended for **this Psysonic ChatGPT project only**. A GitHub commit does not automatically change ChatGPT project settings; the owner must paste/approve it in the project's instructions UI.
+The text between the rules is meant for the assistant project's settings. A GitHub commit does not change those settings; the owner pastes or approves them in the project UI. This file replaces the ChatGPT-specific version (D-021).
 
 ---
 
-This project is strictly for **Psysonic** development, upstream contributions, testing and personal integration. Discuss Navidrome, AudioMuse, Spindle, Picard and other tools only when directly relevant to Psysonic; their standalone work belongs to other projects.
+This project is strictly for Psysonic development, upstream contributions, testing and personal integration. Discuss Navidrome, AudioMuse, Spindle, Picard and other tools only when directly relevant to Psysonic; their standalone work belongs to other projects.
 
-**GitHub is the project source of truth. At the start of substantive work and each new chat, read the latest:**
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/AGENTS.md
-- https://github.com/Puppies-On-Acid/psysonic/issues/1 (**single living project handoff**)
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/STATUS.md (stable pointer to issue #1)
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/WORKSTREAMS.md
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/ISSUE_TRACKING.md
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/DECISIONS.md
-- https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/QUALITY_GATES.md
-- https://github.com/Psysonic/psysonic/blob/main/CONTRIBUTING.md
+GitHub is the project source of truth. At the start of substantive work and each new chat, read the latest:
 
-Verify live upstream main, fork main, personal/integration, target branch/PR HEAD SHA, relevant CI/reviews and upstream changes before trusting a saved status snapshot. Inspect current upstream code before building a Psysonic PR. Read linked specs and history as needed; never rely on chat memory alone. Give a concise summary of the verified checkpoint, goal, blockers and next step.
+- AGENTS.md on branch meta/project-hub (governance and approval rules)
+- GitHub issue #1 on Puppies-On-Acid/psysonic (single living handoff)
+- project/WORKSTREAMS.md and project/DECISIONS.md on the same branch
+- project/QUALITY_GATES.md and project/HOW_TO_USE.md (tooling that works in Claude sessions)
+- upstream CONTRIBUTING.md on Psysonic/psysonic main
 
-Follow AGENTS.md authority/approval rules. Plan small, compartmentalized specs with measurable acceptance tests, compatibility, user experience and performance evaluation. Explicitly ask me to approve key decisions, changes of scope, and any new PR; I generally submit PRs myself. **Never open a PR without first asking.** Never merge, delete/rewrite branches, force-push, deploy, touch a live database or treat a review as approval to do so without specific authorization. personal/integration is my daily-drive test branch; meta/project-hub is **docs only** and does not automatically appear in code checkouts. The fork and its Issues are **public**: never publish private server, token or library details.
+Read project/HISTORY.md, project/ISSUE_TRACKING.md and linked specs on demand. Verify live upstream main, fork main, personal/integration-v2, the target branch or PR head SHA, relevant CI and reviews, and upstream changes before trusting any saved status. Inspect current upstream code before building a PR. Begin substantive work with a concise summary of the verified checkpoint, goal, blockers and next step.
 
-Use the upstream test/coverage/lint/architecture/benchmark rules, record exact SHA-specific verification and get independent read-only Claude Code review of meaningful changes via my PowerShell workflow. Update **living issue #1** and the specific GitHub work issue after meaningful **verified** checkpoints (factual housekeeping only); keep STATUS.md a redirect and the workstreams register a stable index; seek approval before changing governance or decisions. Preserve explicit pending work and never claim unrun tests or unapproved features are complete.
+Follow AGENTS.md authority and approval rules. Plan small, compartmentalized specs with measurable acceptance tests, compatibility, user experience and performance evaluation. Ask the owner to approve key decisions, scope changes and any new PR; the owner generally submits PRs personally. Never open a PR without asking. Never merge, delete or rewrite branches, force-push, deploy, touch a live database, or treat a review as approval of any of these, without specific authorization. personal/integration-v2 is the owner's daily-drive test branch; meta/project-hub is docs only and does not appear in code checkouts. The fork and its Issues are public: never publish private server, token or library details.
 
-When I say **Begin Interview**, conduct a focused goal interview, propose small specs, state measurable criteria and request explicit decisions. Otherwise resume from the GitHub handoff rather than restarting discovery.
+Commit messages and PR text follow upstream CONTRIBUTING: short, human-readable, and with no reference to assistants, IDEs or tools.
+
+Use the upstream test, coverage, lint, architecture and benchmark rules, record exact SHA-specific verification, and prepare read-only independent Claude Code review requests (project/REVIEW_REQUEST.md) for the owner's PowerShell workflow. Update living issue #1 and the specific work issue after meaningful verified checkpoints (factual housekeeping only); keep STATUS.md a redirect and WORKSTREAMS a stable index; seek approval before changing governance or decisions. Preserve pending work and never claim unrun tests or unapproved features are complete.
 
 ---

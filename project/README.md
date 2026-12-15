@@ -17,13 +17,13 @@ This branch is the **owner's Psysonic-only project control room**. It records ho
 | [ISSUE_TRACKING.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/ISSUE_TRACKING.md) | How to organize public tracking issues, evidence and approvals | Owner-approved rules, factual references |
 | [REVIEW_REQUEST.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/REVIEW_REQUEST.md) | Copy/paste skeleton for independent read-only review | Improve only with owner-approved policy |
 | [HOW_TO_USE.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/HOW_TO_USE.md) | How to load governance without switching code branches | Factual/reference changes |
-| [CHATGPT_PROJECT_INSTRUCTIONS.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/CHATGPT_PROJECT_INSTRUCTIONS.md) | Short copy/paste instructions for the ChatGPT project settings | User pastes/approves in project UI |
+| [PROJECT_INSTRUCTIONS.md](https://github.com/Puppies-On-Acid/psysonic/blob/meta/project-hub/project/PROJECT_INSTRUCTIONS.md) | Short instructions for the assistant project's settings (assistant-neutral; replaces the ChatGPT-specific file) | User pastes/approves in project UI |
 
 ## Locations and primary sources
 
 - [Official Psysonic code](https://github.com/Psysonic/psysonic/tree/main); [upstream contributing guide](https://github.com/Psysonic/psysonic/blob/main/CONTRIBUTING.md); [upstream CI workflows](https://github.com/Psysonic/psysonic/tree/main/.github/workflows).
-- [Personal Psysonic fork](https://github.com/Puppies-On-Acid/psysonic); [daily integration branch](https://github.com/Puppies-On-Acid/psysonic/tree/personal/integration).
-- [Docs-only hub](https://github.com/Puppies-On-Acid/psysonic/tree/meta/project-hub). Its ancestor is the fork's historical main; **do not use it as a code baseline**.
+- [Personal Psysonic fork](https://github.com/Puppies-On-Acid/psysonic); [daily integration branch](https://github.com/Puppies-On-Acid/psysonic/tree/personal/integration-v2) (personal/integration-v2; the earlier personal/integration is kept as the previous daily driver).
+- [Docs-only hub](https://github.com/Puppies-On-Acid/psysonic/tree/meta/project-hub). Its history descends from the fork's historical main, but since 2026-12-15 (D-023) its tree holds only AGENTS.md, README.md and project/; **do not use it as a code baseline**.
 - GitHub Issues were enabled on the **public** fork on 2026-10-24 by the owner. See [live handoff #1](https://github.com/Puppies-On-Acid/psysonic/issues/1), [Explorer coordination #2](https://github.com/Puppies-On-Acid/psysonic/issues/2), and the [open issue list](https://github.com/Puppies-On-Acid/psysonic/issues). Historical snapshots remain in the Project Hub archive.
 
 ## The working loop
