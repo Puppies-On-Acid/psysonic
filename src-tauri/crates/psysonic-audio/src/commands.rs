@@ -77,7 +77,7 @@ pub async fn audio_play(
     fallback_db: f32,
     manual: bool, // true = user-initiated skip → bypass crossfade, start immediately
     hi_res_enabled: bool, // false = system output rate; true = native file rate
-    hi_res_crossfade_resample_hz: Option<u32>, // 44100 / 88200 / 96000 when hi-res + crossfade
+    hi_res_crossfade_resample_hz: Option<u32>, // 44100 / 88200 / 96000 for hi-res transition blending
     analysis_track_id: Option<String>,
     server_id: Option<String>,
     local_original_verified: Option<bool>,
@@ -106,6 +106,11 @@ pub async fn audio_play(
     // AutoDJ smooth skip: short outgoing fade when the user hits next/previous
     // while a track is playing. Optional; only honoured when `manual` is true.
     manual_autodj_blend: Option<bool>,
+    // An ordered album successor whose gapless preload missed the boundary.
+    album_gapless: Option<bool>,
+    // Keep this source at the sink's format so a later gapless successor can
+    // share its queue even if the current decoder reports an unbounded span.
+    prepare_album_gapless: Option<bool>,
     app: AppHandle,
     state: State<'_, AudioEngine>,
 ) -> Result<(), String> {
@@ -115,7 +120,9 @@ pub async fn audio_play(
     if require_start_seek && !start_secs.is_finite() {
         return Err("cold resume position must be finite".to_string());
     }
-    let gapless = state.gapless_enabled.load(Ordering::Relaxed);
+    let album_gapless = !manual && album_gapless.unwrap_or(false);
+    let prepare_album_gapless = album_gapless || prepare_album_gapless.unwrap_or(false);
+    let gapless = album_gapless || state.gapless_enabled.load(Ordering::Relaxed);
 
     // ── Ghost-command guard ───────────────────────────────────────────────────
     // After a gapless auto-advance, the frontend may fire a stale playTrack()
@@ -178,26 +185,16 @@ pub async fn audio_play(
     // Manual skip onto the gapless-pre-chained track: reuse raw bytes (no HTTP;
     // preload cache was already consumed when the chain was built). Otherwise
     // clear any stale chain metadata.
-    let reuse_chained_bytes: Option<(Vec<u8>, Option<bool>)> = if gapless && manual {
-        let mut ci = state.chained_info.lock().unwrap();
-        if ci
-            .as_ref()
-            .is_some_and(|c| same_playback_target(&c.url, &url))
-        {
-            ci.take().map(|info| {
+    let reuse_chained_bytes: Option<(Vec<u8>, Option<bool>)> =
+        state.chained_info.lock().unwrap().take().and_then(|info| {
+            info.cancel.store(true, Ordering::Release);
+            (manual && same_playback_target(&info.url, &url)).then(|| {
                 (
                     Arc::try_unwrap(info.raw_bytes).unwrap_or_else(|a| (*a).clone()),
                     info.local_original_verified,
                 )
             })
-        } else {
-            *ci = None;
-            None
-        }
-    } else {
-        *state.chained_info.lock().unwrap() = None;
-        None
-    };
+        });
 
     // Stop fading-out sink from previous crossfade.
     if let Some(old) = state.fading_out_sink.lock().unwrap().take() {
@@ -304,8 +301,9 @@ pub async fn audio_play(
 
     // Manual skips bypass crossfade unless AutoDJ smooth skip requests a full blend.
     let manual_blend = manual && manual_autodj_blend.unwrap_or(false);
-    let crossfade_enabled =
-        state.crossfade_enabled.load(Ordering::Relaxed) && (!manual || manual_blend);
+    let crossfade_enabled = !album_gapless
+        && state.crossfade_enabled.load(Ordering::Relaxed)
+        && (!manual || manual_blend);
     // Per-transition override (dynamic crossfade) caps the fade for this swap;
     // otherwise fall back to the global crossfade length. Both clamped the same.
     let crossfade_secs_val = if let Some(override_secs) = crossfade_secs_override {
@@ -333,6 +331,8 @@ pub async fn audio_play(
     //   hard cut  → 5 ms micro-fade to suppress DC-offset click
     let fade_in_dur = if crossfade_enabled {
         Duration::from_secs_f32(actual_fade_secs)
+    } else if album_gapless {
+        Duration::ZERO
     } else {
         Duration::from_millis(5)
     };
@@ -350,9 +350,11 @@ pub async fn audio_play(
         0.0
     };
 
+    // Bind Gapless at its blend rate even for manual starts, so preloading the
+    // successor never needs to realign the still-playing output stream.
     let blend_rate = hi_res_blend::blend_rate_hz(
         hi_res_enabled,
-        crossfade_enabled || (gapless && !manual),
+        crossfade_enabled || gapless,
         hi_res_crossfade_resample_hz,
     );
     let resample_target_hz = blend_rate.unwrap_or(0);
@@ -630,7 +632,7 @@ pub async fn audio_play(
         false
     };
 
-    if gapless {
+    if gapless || prepare_album_gapless {
         let config = state
             .stream_handle
             .lock()
@@ -680,6 +682,9 @@ pub async fn audio_play(
         return Ok(());
     }
 
+    state
+        .album_gapless_source
+        .store(prepare_album_gapless, Ordering::Relaxed);
     swap_in_new_sink(
         &state,
         SinkSwapInputs {
@@ -791,6 +796,7 @@ pub async fn audio_chain_preload(
     analysis_track_id: Option<String>,
     server_id: Option<String>,
     local_original_verified: Option<bool>,
+    album_gapless: Option<bool>,
     app: AppHandle,
     state: State<'_, AudioEngine>,
 ) -> Result<(), String> {
@@ -805,8 +811,9 @@ pub async fn audio_chain_preload(
         }
     }
 
-    // Gapless must be enabled and a sink must exist.
-    if !state.gapless_enabled.load(Ordering::Relaxed) {
+    // Global Gapless and a per-pair AutoDJ exception use the same chain.
+    let album_gapless = album_gapless.unwrap_or(false);
+    if !album_gapless && !state.gapless_enabled.load(Ordering::Relaxed) {
         return Ok(());
     }
 
@@ -926,9 +933,12 @@ pub async fn audio_chain_preload(
     // Use a dedicated counter for the chained source — it will be swapped into
     // samples_played when the chained track becomes active.
     let chain_counter = Arc::new(AtomicU64::new(0));
-    // Always 0 unless hi-res gapless blend resampling is active.
-    let blend_rate =
-        hi_res_blend::blend_rate_hz(hi_res_enabled, hi_res_enabled, hi_res_crossfade_resample_hz);
+    let blend_rate = hi_res_blend::gapless_preload_rate_hz(
+        hi_res_enabled,
+        hi_res_crossfade_resample_hz,
+        album_gapless && !state.gapless_enabled.load(Ordering::Relaxed),
+        state.stream_requested_rate.load(Ordering::Relaxed),
+    );
     let target_rate: u32 = blend_rate.unwrap_or(0);
     let format_hint = url_format_hint(&url);
     let built = build_source(
@@ -959,96 +969,25 @@ pub async fn audio_chain_preload(
         return Ok(());
     }
 
-    // Hi-res gapless: resample the chained track to the blend rate and realign
-    // the output stream when its Hz differs from the current track.
-    let stream_rate = state.stream_sample_rate.load(Ordering::Relaxed);
+    // Never reopen an active device during preload. If the blend setting changed
+    // since this track was bound, retain the download for a natural next-track
+    // bind instead of interrupting the current source to realign its stream.
     let requested_stream_rate = state.stream_requested_rate.load(Ordering::Relaxed);
-    if let Some(br) = blend_rate {
-        if super::engine::stream_rate_needs_switch(br, requested_stream_rate) {
-            let _source_transition = state.source_transition_lock.write().await;
-            if !snapshot.is_current(&state) {
-                return Ok(());
-            }
-            if let Some(snap) = hi_res_blend::capture_outgoing_blend_snapshot(&state, 0.0, 0.0) {
-                hi_res_blend::detach_current_sink_for_blend_reopen(&state);
-                let dev = state.selected_device.lock().unwrap().clone();
-                if super::engine::open_output_stream_blocking(&state, br, true, dev).is_ok() {
-                    if hi_res_enabled && br > 48_000 {
-                        tokio::time::sleep(Duration::from_millis(150)).await;
-                    }
-                    if snapshot.is_current(&state) {
-                        if let Err(e) = hi_res_blend::rebuild_current_track_at_blend_rate(
-                            &app,
-                            &state,
-                            &snap,
-                            br,
-                            snapshot.generation,
-                        )
-                        .await
-                        {
-                            crate::app_eprintln!("{e}");
-                            restore_chain_preload_if_current(
-                                &state,
-                                snapshot,
-                                &url,
-                                &raw_bytes,
-                                local_original_verified,
-                            );
-                            return Ok(());
-                        }
-                    } else {
-                        return Ok(());
-                    }
-                } else {
-                    crate::app_eprintln!(
-                        "[psysonic] gapless blend stream reopen failed (wanted {br} Hz, had {stream_rate} Hz)"
-                    );
-                    restore_chain_preload_if_current(
-                        &state,
-                        snapshot,
-                        &url,
-                        &raw_bytes,
-                        local_original_verified,
-                    );
-                    return Ok(());
-                }
-            } else {
-                crate::app_eprintln!(
-                    "[psysonic] gapless blend skipped: current track not cached for realign"
-                );
-                restore_chain_preload_if_current(
-                    &state,
-                    snapshot,
-                    &url,
-                    &raw_bytes,
-                    local_original_verified,
-                );
-                return Ok(());
-            }
-        }
-    } else {
-        let next_rate = if hi_res_enabled {
-            built.output_rate
-        } else {
-            44_100
-        };
-        if hi_res_enabled
-            && super::engine::stream_rate_needs_switch(next_rate, requested_stream_rate)
-        {
-            crate::app_eprintln!(
-                "[psysonic] gapless chain skipped: next track rate {} Hz ≠ stream {} Hz",
-                next_rate,
-                requested_stream_rate
-            );
-            restore_chain_preload_if_current(
-                &state,
-                snapshot,
-                &url,
-                &raw_bytes,
-                local_original_verified,
-            );
-            return Ok(());
-        }
+    let next_rate = blend_rate.unwrap_or(output_rate);
+    if hi_res_enabled && super::engine::stream_rate_needs_switch(next_rate, requested_stream_rate) {
+        crate::app_eprintln!(
+            "[psysonic] gapless chain skipped: next track rate {} Hz ≠ stream {} Hz",
+            next_rate,
+            requested_stream_rate
+        );
+        restore_chain_preload_if_current(
+            &state,
+            snapshot,
+            &url,
+            &raw_bytes,
+            local_original_verified,
+        );
+        return Ok(());
     }
 
     // Append to the existing Sink. The audio hardware stream never stalls.
@@ -1066,6 +1005,25 @@ pub async fn audio_chain_preload(
     };
     let mut chained = state.chained_info.lock().unwrap();
     if !snapshot.is_current(&state) || chained.is_some() {
+        return Ok(());
+    }
+    // A track loaded before the album toggle changed may still be in the
+    // mixer's outer converter. Appending a different format to that queue can
+    // change the successor's pitch; keep its bytes for a clean natural start.
+    if album_gapless
+        && !state.album_gapless_source.load(Ordering::Relaxed)
+        && (state.current_sample_rate.load(Ordering::Relaxed) != config.sample_rate().get()
+            || state.current_channels.load(Ordering::Relaxed)
+                != u32::from(config.channel_count().get()))
+    {
+        drop(chained);
+        restore_chain_preload_if_current(
+            &state,
+            snapshot,
+            &url,
+            &raw_bytes,
+            local_original_verified,
+        );
         return Ok(());
     }
     {
@@ -1095,10 +1053,54 @@ pub async fn audio_chain_preload(
         duration_secs,
         replay_gain_linear: gain_linear,
         base_volume: volume.clamp(0.0, 1.0),
+        fadeout_trigger: built.fadeout_trigger,
+        fadeout_samples: built.fadeout_samples,
         source_done: done_next,
         cancel,
         sample_counter: chain_counter,
     });
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deferred_chain_retains_download_without_touching_playback() {
+        let state = crate::stream_idle::tests::minimal_engine();
+        let (sink, _queue_output) = rodio::Player::new();
+        let sink = Arc::new(sink);
+        state.current.lock().unwrap().sink = Some(sink.clone());
+        state.stream_requested_rate.store(44_100, Ordering::Relaxed);
+        state.samples_played.store(1234, Ordering::Relaxed);
+        let snapshot = PreloadSnapshot::capture(&state);
+        let url = "psysonic-local://synthetic-next.wav";
+        let bytes = Arc::new(vec![1, 2, 3, 4]);
+
+        restore_chain_preload_if_current(&state, snapshot, url, &bytes, Some(true));
+
+        let retained = state.preloaded.lock().unwrap().take().unwrap();
+        assert_eq!(retained.url, url);
+        assert_eq!(retained.data, *bytes);
+        assert_eq!(retained.local_original_verified, Some(true));
+        assert!(Arc::ptr_eq(
+            state.current.lock().unwrap().sink.as_ref().unwrap(),
+            &sink,
+        ));
+        assert_eq!(state.stream_requested_rate.load(Ordering::Relaxed), 44_100);
+        assert_eq!(state.samples_played.load(Ordering::Relaxed), 1234);
+        assert!(state.chained_info.lock().unwrap().is_none());
+
+        // A skip or preload invalidation while deferring must not republish
+        // bytes belonging to the abandoned transition.
+        state.generation.fetch_add(1, Ordering::SeqCst);
+        restore_chain_preload_if_current(&state, snapshot, url, &bytes, Some(true));
+        assert!(state.preloaded.lock().unwrap().is_none());
+        let snapshot = PreloadSnapshot::capture(&state);
+        state.preload_epoch.fetch_add(1, Ordering::SeqCst);
+        restore_chain_preload_if_current(&state, snapshot, url, &bytes, Some(true));
+        assert!(state.preloaded.lock().unwrap().is_none());
+    }
 }

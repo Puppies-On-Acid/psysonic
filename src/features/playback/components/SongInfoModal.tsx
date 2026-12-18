@@ -18,6 +18,7 @@ import { formatLastSeen } from '@/lib/format/userMgmtHelpers';
 import { genreTagsFor } from '@/lib/library/genreTags';
 import { moodsLabel } from '@/lib/format/playlistDetailHelpers';
 import { libraryIsReady } from '@/lib/library/libraryReady';
+import { deriveOrderedLibraryBrowseServerIds } from '@/lib/library/libraryBrowseScope';
 import {
   formatQueueMoodLabels,
   parseTrackEnrichmentFacts,
@@ -133,6 +134,11 @@ export default function SongInfoModal() {
   const matchesRequest = loadedSong?.requestedId === songInfoModal.songId
     && loadedSong?.requestedOwner === songInfoModal.serverId;
   const song = matchesRequest ? loadedSong?.song : null;
+  const modalOwner = matchesRequest ? loadedSong?.owner : null;
+  const serverName = useAuthStore(state => {
+    if (!modalOwner || deriveOrderedLibraryBrowseServerIds(state).length < 2) return null;
+    return state.servers.find(server => server.id === modalOwner)?.name ?? null;
+  });
   const [enrichment, setEnrichment] = useState<ParsedTrackEnrichment | null>(null);
   const [loading, setLoading] = useState(false);
   const [playlistMemberships, setPlaylistMemberships] = useState<TrackPlaylistRef[]>([]);
@@ -261,7 +267,6 @@ export default function SongInfoModal() {
 
   if (!songInfoModal.isOpen) return null;
 
-  const modalOwner = matchesRequest ? loadedSong?.owner : null;
   const sourceChannelCount = typeof song?.channelCount === 'number'
     && Number.isSafeInteger(song.channelCount) && song.channelCount > 0
     ? song.channelCount : undefined;
@@ -358,6 +363,7 @@ export default function SongInfoModal() {
                 <CopyableFieldRow label={t('songInfo.songTitle')} text={song.title} />
                 <CopyableFieldRow label={t('songInfo.artist')} text={song.artist} />
                 <CopyableFieldRow label={t('songInfo.album')} text={song.album} />
+                <Row label={t('settings.serverName')} value={serverName} />
                 {song.albumArtist && song.albumArtist !== song.artist && (
                   <Row label={t('songInfo.albumArtist')} value={song.albumArtist} />
                 )}

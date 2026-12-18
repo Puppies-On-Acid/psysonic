@@ -10,6 +10,7 @@ import {
   playbackProfileIdForTrack,
 } from '@/features/playback/utils/playback/playbackServer';
 import { findQueueItemRefForTrack } from '@/features/playback/utils/playback/queueIdentity';
+import { isAutoDjAlbumGaplessEnabled } from '@/features/playback/utils/playback/autodjAlbumGapless';
 import {
   localPlaybackOriginalVerifiedForUrl,
   resolvePlaybackUrlForTrack,
@@ -101,7 +102,8 @@ export function runResume(set: SetState, get: GetState): void {
       try {
         const song = await getSong(trackId);
         if (!song) return;
-        const track = songToTrack(song);
+        // Keep the host's id: a proxy answers for a downloaded streaming track with its new id.
+        const track = { ...songToTrack(song), id: trackId };
         const fraction = Math.max(0, Math.min(0.99, targetSec / Math.max(1, track.duration)));
         if (localTrackId === trackId) {
           // Same track: seek + un-pause via the Rust engine directly.
@@ -240,6 +242,7 @@ export function runResume(set: SetState, get: GetState): void {
             preGainDb: authStateCold.replayGainPreGainDb,
             fallbackDb: authStateCold.replayGainFallbackDb,
             manual: true,
+            ...(isAutoDjAlbumGaplessEnabled(authStateCold) ? { prepareAlbumGapless: true } : {}),
             ...audioPlayHiResBlendArgs(useAuthStore.getState()),
             analysisTrackId: trackToPlay.id,
             serverId: coldIndexKey || null,

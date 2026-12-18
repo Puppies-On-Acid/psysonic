@@ -49,6 +49,34 @@ pub(crate) fn write_mini_pos(app: &tauri::AppHandle, pos: MiniPlayerPosition) {
     }
 }
 
+/// Where the mini player goes when it has no remembered position, and where the
+/// reset button sends it.
+#[derive(serde::Serialize, serde::Deserialize, specta::Type, Clone, Copy, Debug, Default)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum MiniPlayerAnchor {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    #[default]
+    BottomRight,
+}
+
+fn mini_anchor_file(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|p| p.join("mini_player_anchor.json"))
+}
+
+fn read_mini_anchor(app: &tauri::AppHandle) -> MiniPlayerAnchor {
+    mini_anchor_file(app)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
 /// Tracks when we last set the mini player position programmatically.
 /// `WindowEvent::Moved` fires for both user drags AND our own `show()` /
 /// `set_position` calls — without this guard the WM's "centre on show"
@@ -109,10 +137,9 @@ pub(crate) fn mini_position_visible(app: &tauri::AppHandle, x: i32, y: i32) -> b
     })
 }
 
-/// Default position when nothing is persisted: bottom-right of the monitor
-/// the main window sits on (falls back to primary). A 24 px logical margin
-/// keeps it off the screen edge; +56 px on the bottom margin avoids most
-/// taskbars/docks since Tauri does not expose work-area rects.
+/// Default position when nothing is persisted: the chosen anchor on the monitor
+/// the main window sits on (falls back to primary), inside that monitor's work
+/// area so a taskbar or dock is never covered.
 pub(crate) fn default_mini_position(
     app: &tauri::AppHandle,
 ) -> Option<tauri::PhysicalPosition<i32>> {
@@ -122,19 +149,52 @@ pub(crate) fn default_mini_position(
         .or_else(|| app.primary_monitor().ok().flatten())?;
 
     let scale = monitor.scale_factor();
-    let m_pos = monitor.position();
-    let m_size = monitor.size();
+    let area = monitor.work_area();
 
     let win_w = (340.0 * scale).round() as i32;
     let win_h = (260.0 * scale).round() as i32;
-    let margin_x = (24.0 * scale).round() as i32;
-    let margin_y = (56.0 * scale).round() as i32;
-
-    Some(tauri::PhysicalPosition::new(
-        m_pos.x + (m_size.width as i32) - win_w - margin_x,
-        m_pos.y + (m_size.height as i32) - win_h - margin_y,
-    ))
+    let (x, y) = anchor_origin(
+        read_mini_anchor(app),
+        (area.position.x, area.position.y),
+        (area.size.width, area.size.height),
+        scale,
+        win_w,
+        win_h,
+    );
+    Some(tauri::PhysicalPosition::new(x, y))
 }
+
+/// Top-left that puts a `win_w` x `win_h` window (physical pixels) at `anchor`
+/// inside a monitor's work area, `MINI_EDGE_MARGIN` logical pixels from the
+/// edges it touches. The work area already excludes the taskbar, wherever it is
+/// docked, so the margin is the same on every side.
+pub(crate) fn anchor_origin(
+    anchor: MiniPlayerAnchor,
+    area_pos: (i32, i32),
+    area_size: (u32, u32),
+    scale: f64,
+    win_w: i32,
+    win_h: i32,
+) -> (i32, i32) {
+    use MiniPlayerAnchor::*;
+    let margin = (MINI_EDGE_MARGIN * scale).round() as i32;
+    let left = area_pos.0 + margin;
+    let center = area_pos.0 + (area_size.0 as i32 - win_w) / 2;
+    let right = area_pos.0 + area_size.0 as i32 - win_w - margin;
+    let top = area_pos.1 + margin;
+    let bottom = area_pos.1 + area_size.1 as i32 - win_h - margin;
+    match anchor {
+        TopLeft => (left, top),
+        TopCenter => (center, top),
+        TopRight => (right, top),
+        BottomLeft => (left, bottom),
+        BottomCenter => (center, bottom),
+        BottomRight => (right, bottom),
+    }
+}
+
+/// Gap (logical pixels) between the mini player and the screen edges.
+const MINI_EDGE_MARGIN: f64 = 24.0;
 
 /// JS snippet to inject into a hidden webview to reduce compositor work while
 /// the host window is invisible.
@@ -505,9 +565,162 @@ pub(crate) fn resize_mini_player(
     Ok(())
 }
 
+/// Snap the mini player back to its default geometry: `width` x `height`
+/// (logical pixels) at the chosen anchor of the monitor it is on, wherever it
+/// was dragged or zoned to.
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn reset_mini_player_geometry(
+    app: tauri::AppHandle,
+    width: f64,
+    height: f64,
+    min_width: f64,
+    min_height: f64,
+) -> Result<(), String> {
+    let Some(win) = app.get_webview_window("mini") else {
+        return Ok(());
+    };
+    // A maximized window ignores set_size.
+    if win.is_maximized().unwrap_or(false) {
+        let _ = win.unmaximize();
+    }
+    // Lower the floor first, as in `resize_mini_player`.
+    win.set_min_size(Some(tauri::LogicalSize::new(min_width, min_height)))
+        .map_err(|e| e.to_string())?;
+    win.set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+
+    place_mini_at_anchor(&app, &win)
+}
+
+/// Move the mini player to the chosen anchor of the monitor it is on and save
+/// that position. Measured from the real outer size, so a native frame doesn't
+/// push it off the margin.
+fn place_mini_at_anchor(app: &tauri::AppHandle, win: &tauri::WebviewWindow) -> Result<(), String> {
+    let monitor = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(monitor) = monitor {
+        let outer = win.outer_size().map_err(|e| e.to_string())?;
+        let area = monitor.work_area();
+        let (x, y) = anchor_origin(
+            read_mini_anchor(app),
+            (area.position.x, area.position.y),
+            (area.size.width, area.size.height),
+            monitor.scale_factor(),
+            outer.width as i32,
+            outer.height as i32,
+        );
+        mark_mini_pos_programmatic();
+        win.set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+        // Programmatic moves are not persisted by the Moved handler, so save it.
+        write_mini_pos(app, MiniPlayerPosition { x, y });
+    }
+    Ok(())
+}
+
+/// The anchor chosen in settings (bottom-right until the user picks another).
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn get_mini_player_anchor(app: tauri::AppHandle) -> MiniPlayerAnchor {
+    read_mini_anchor(&app)
+}
+
+/// Save the anchor and move the mini player there. Without a mini window yet,
+/// the remembered position is dropped so the next open uses the new anchor.
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn set_mini_player_anchor(
+    app: tauri::AppHandle,
+    anchor: MiniPlayerAnchor,
+) -> Result<(), String> {
+    let path = mini_anchor_file(&app).ok_or("no app config dir")?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string(&anchor).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())?;
+
+    match app.get_webview_window("mini") {
+        Some(win) => place_mini_at_anchor(&app, &win),
+        None => {
+            if let Some(pos) = mini_pos_file(&app) {
+                let _ = std::fs::remove_file(pos);
+            }
+            Ok(())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+
+    #[test]
+    fn anchor_origin_bottom_right_leaves_the_same_gap_on_both_edges() {
+        // 1920x1040 work area (a 40 px taskbar at the bottom is already
+        // excluded), 340x260 window: 24 px from the right and from the bottom.
+        assert_eq!(
+            super::anchor_origin(
+                super::MiniPlayerAnchor::BottomRight,
+                (0, 0),
+                (1920, 1040),
+                1.0,
+                340,
+                260
+            ),
+            (1556, 756),
+        );
+    }
+
+    #[test]
+    fn anchor_origin_bottom_right_follows_a_taskbar_at_the_top() {
+        // Taskbar on top: the work area starts 48 px down, so the window
+        // sits 24 px above the real screen bottom.
+        assert_eq!(
+            super::anchor_origin(
+                super::MiniPlayerAnchor::BottomRight,
+                (0, 48),
+                (1920, 1032),
+                1.0,
+                340,
+                260
+            ),
+            (1556, 48 + 1032 - 260 - 24),
+        );
+    }
+
+    #[test]
+    fn anchor_origin_bottom_right_follows_a_monitor_left_of_the_origin_and_its_scale() {
+        // A 1.25-scaled monitor at x = -1920: the margin grows to 30 px.
+        assert_eq!(
+            super::anchor_origin(
+                super::MiniPlayerAnchor::BottomRight,
+                (-1920, 0),
+                (1920, 1080),
+                1.25,
+                425,
+                325
+            ),
+            (-1920 + 1920 - 425 - 30, 1080 - 325 - 30),
+        );
+    }
+
+    #[test]
+    fn anchor_origin_places_each_anchor_inside_the_work_area() {
+        use super::MiniPlayerAnchor::*;
+        // Work area with a 48 px taskbar on top, next to a left-hand monitor.
+        let at = |a| super::anchor_origin(a, (1920, 48), (1920, 1032), 1.0, 340, 260);
+        assert_eq!(at(TopLeft), (1944, 72));
+        assert_eq!(at(TopCenter), (2710, 72));
+        assert_eq!(at(TopRight), (3476, 72));
+        assert_eq!(at(BottomLeft), (1944, 796));
+        assert_eq!(at(BottomCenter), (2710, 796));
+        assert_eq!(at(BottomRight), (3476, 796));
+    }
 
     #[test]
     fn restore_continues_when_rendering_resume_fails() {

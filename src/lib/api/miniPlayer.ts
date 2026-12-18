@@ -3,7 +3,9 @@
  * Result-wrapped; the facade re-throws on error so the callers' best-effort
  * `.catch()` / `try` semantics stay unchanged.
  */
-import { commands } from '@/generated/bindings';
+import { commands, type MiniPlayerAnchor } from '@/generated/bindings';
+
+export type { MiniPlayerAnchor };
 
 export async function openMiniPlayer(): Promise<void> {
   const res = await commands.openMiniPlayer();
@@ -32,6 +34,26 @@ export async function setMiniPlayerAlwaysOnTop(args: { onTop: boolean }): Promis
 
 export async function setMiniPlayerDecorations(args: { decorations: boolean }): Promise<void> {
   const res = await commands.setMiniPlayerDecorations(args.decorations);
+  if (res.status === 'error') throw new Error(res.error);
+}
+
+export async function getMiniPlayerAnchor(): Promise<MiniPlayerAnchor> {
+  return commands.getMiniPlayerAnchor();
+}
+
+export async function setMiniPlayerAnchor(args: { anchor: MiniPlayerAnchor }): Promise<void> {
+  const res = await commands.setMiniPlayerAnchor(args.anchor);
+  if (res.status === 'error') throw new Error(res.error);
+}
+
+/** Default size at the chosen anchor of the monitor the mini is on. */
+export async function resetMiniPlayerGeometry(args: {
+  width: number;
+  height: number;
+  minWidth: number;
+  minHeight: number;
+}): Promise<void> {
+  const res = await commands.resetMiniPlayerGeometry(args.width, args.height, args.minWidth, args.minHeight);
   if (res.status === 'error') throw new Error(res.error);
 }
 

@@ -222,6 +222,10 @@ const CONTRIBUTOR_ENTRIES = [
       'Responsive off-thread seeking for streamed lossless audio (PR #1633)',
       'Lyrics size, compact zoom controls and primary pronunciation preference (PR #1863)',
       'Song Info channel counts and verified speaker layouts (PR #1867)',
+      'AutoDJ — gapless album playback (PR #1956)',
+      'NVIDIA Wayland graphics acceleration with automatic fallback (PR #1962)',
+      'Offline Library download progress and retry cards (PR #1968)',
+      'Faster multi-server browsing and earlier Mainstage and Favorites results (PR #1970)',
     ],
   },
   {
@@ -507,6 +511,8 @@ const CONTRIBUTOR_ENTRIES = [
       'Seekbar — new Finewave style: two-layer waveform with spread dynamics (PR #1921)',
       'Seekbar — Pseudowave and Pulse Wave removed, saved choices move to Line & Dot / Full Wave (PR #1924)',
       'Navidrome — one player per device across updates and the cover cache (PR #1923)',
+      'About — "Unleash Your Music" motto under the app name (PR #1937)',
+      'Themes — optional spectrum analyzer in the home hero (PR #1960)',
     ],
   },
   {
@@ -686,6 +692,28 @@ const CONTRIBUTOR_ENTRIES = [
     since: '1.57.0',
     contributions: [
       'Mainstage banner — visibility tracking without scroll-time polling (PR #1871)',
+    ],
+  },
+  {
+    github: 'edideaur',
+    since: '1.57.0',
+    contributions: [
+      'Music Network — Sonosphere scrobbling (PR #1935)',
+    ],
+  },
+  {
+    github: 'saurasanchezpablo',
+    since: '1.57.0',
+    contributions: [
+      'Orbit — suggest and play a streaming proxy\'s tracks (PR #1932)',
+    ],
+  },
+  {
+    github: 'NachoPola16',
+    since: '1.57.0',
+    contributions: [
+      'Mini player — button to reset its size and position (PR #1938)',
+      'Mini player — choose where it opens on screen (PR #1940)',
     ],
   },
 ] as const;

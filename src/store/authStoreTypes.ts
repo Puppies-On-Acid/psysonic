@@ -203,6 +203,8 @@ export interface AuthState {
    * playing (avoids an abrupt cut). Default on for new installs.
    */
   autodjSmoothSkip: boolean;
+  /** AutoDJ: use original album order and gapless transitions between adjacent album tracks. */
+  autodjAlbumGapless: boolean;
   /**
    * AutoDJ: upper bound for content-driven overlap. `auto` keeps the built-in
    * 12 s cap; `limit` uses `autodjOverlapCapSec` (2–30 s, default 15).
@@ -247,14 +249,6 @@ export interface AuthState {
   /** Opt-in gate for what Discord may publish as cover art (#1299). Independent of the in-app `coverSources` chain. */
   discordCoverSource: DiscordCoverSource;
   coverSources: CoverSourcePref[];
-  /** Opt-in: fetch upcoming tour dates from Bandsintown for the Now-Playing info panel. */
-  enableBandsintown: boolean;
-  /**
-   * The info tab's opt-in prompt for {@link enableBandsintown} was dismissed.
-   * Declining an optional feature has to stick, so the prompt stays hidden; the
-   * feature itself remains reachable through Settings → Integrations.
-   */
-  bandsintownPromptDismissed: boolean;
   discordTemplateDetails: string;
   discordTemplateState: string;
   discordTemplateLargeText: string;
@@ -503,6 +497,7 @@ export interface AuthState {
   setPauseResumeFadeSecs: (v: number) => void;
   setCrossfadeTrimSilence: (v: boolean) => void;
   setAutodjSmoothSkip: (v: boolean) => void;
+  setAutodjAlbumGapless: (v: boolean) => void;
   setAutodjOverlapCapMode: (v: 'auto' | 'limit') => void;
   setAutodjOverlapCapSec: (v: number) => void;
   setGaplessEnabled: (v: boolean) => void;
@@ -526,8 +521,6 @@ export interface AuthState {
   setDiscordRichPresence: (v: boolean) => void;
   setDiscordCoverSource: (v: DiscordCoverSource) => void;
   setCoverSources: (v: CoverSourcePref[]) => void;
-  setEnableBandsintown: (v: boolean) => void;
-  setBandsintownPromptDismissed: (v: boolean) => void;
   setDiscordTemplateDetails: (v: string) => void;
   setDiscordTemplateState: (v: string) => void;
   setDiscordTemplateLargeText: (v: string) => void;
